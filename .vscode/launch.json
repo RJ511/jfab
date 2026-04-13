@@ -1,0 +1,36 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "JFAB (web)",
+      "request": "launch",
+      "type": "dart",
+      "args": [
+        "-d",
+        "web-server",
+        "--web-hostname=0.0.0.0",
+        "--web-port=7357",
+        "--dart-define=SERVER_URL=https://alu-m.tail424d06.ts.net:8080"
+      ]
+    },
+    {
+      "name": "JFAB (web release tailscale)",
+      "request": "launch",
+      "type": "dart",
+      "args": [
+        "-d",
+        "web-server",
+        "--web-hostname=0.0.0.0",
+        "--web-port=7357",
+        "--release",
+        "--dart-define=SERVER_URL=https://alu-m.tail424d06.ts.net:8080"
+      ]
+    },
+    {
+      "name": "JFAB (android)",
+      "request": "launch",
+      "type": "dart",
+      "args": ["--dart-define=SERVER_URL=https://alu-m.tail424d06.ts.net:8080"]
+    }
+  ]
+}
