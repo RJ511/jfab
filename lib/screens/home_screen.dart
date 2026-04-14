@@ -77,6 +77,7 @@ class _DashboardTab extends StatelessWidget {
   Future<void> _abrirListaOcorrencias(
     BuildContext context, {
     EstadoOcorrencia? estado,
+    String titulo = 'Total',
   }) async {
     final userId = context.read<AppProvider>().utilizadorAtual?.id;
     await Navigator.of(context).push(
@@ -84,6 +85,7 @@ class _DashboardTab extends StatelessWidget {
         builder: (_) => ListaOcorrenciasScreen(
           initialEstado: estado,
           initialUtilizadorId: userId,
+          titulo: titulo,
         ),
       ),
     );
@@ -237,9 +239,13 @@ class _DashboardTab extends StatelessWidget {
               _StatsGrid(
                 counts: counts,
                 total: minhas.length,
-                onTapTotal: () => _abrirListaOcorrencias(context),
-                onTapEstado: (estado) =>
-                    _abrirListaOcorrencias(context, estado: estado),
+                onTapTotal: () =>
+                    _abrirListaOcorrencias(context, titulo: 'Total'),
+                onTapEstado: (estado) => _abrirListaOcorrencias(
+                  context,
+                  estado: estado,
+                  titulo: estado.label,
+                ),
               ),
               const SizedBox(height: 20),
               // ── Recentes ──────────────────────────────────────────────

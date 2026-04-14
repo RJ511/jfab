@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/providers/app_provider.dart';
+import 'contactos_screen.dart';
 import 'familias_tipos_screen.dart';
 import 'utilizadores_screen.dart';
 
@@ -73,6 +74,19 @@ class ConfiguracoesScreen extends StatelessWidget {
                     MaterialPageRoute(
                       builder: (_) => const UtilizadoresScreen(),
                     ),
+                  ),
+                ),
+                const Divider(height: 1, indent: 56),
+                ListTile(
+                  leading: const Icon(
+                    Icons.contacts_outlined,
+                    color: Colors.blueGrey,
+                  ),
+                  title: const Text('Contactos'),
+                  subtitle: Text('${prov.contactos.length} contacto(s)'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ContactosScreen()),
                   ),
                 ),
               ],

@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import 'mapa_picker_screen.dart';
 
 import '../data/models/familia_ocorrencia.dart';
+import '../data/models/contato.dart';
 import '../data/models/ocorrencia.dart';
 import '../data/models/tipo_ocorrencia.dart';
 import '../data/providers/app_provider.dart';
@@ -950,6 +951,50 @@ class _EmailChipsField extends StatelessWidget {
     required this.hint,
   });
 
+  void _mostrarPickerContactos(BuildContext context) async {
+    final prov = context.read<AppProvider>();
+    final contactos = prov.contactos;
+    if (contactos.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sem contactos guardados. Adicione em Configurações → Contactos.',
+          ),
+        ),
+      );
+      return;
+    }
+    final picked = await showModalBottomSheet<Contato>(
+      context: context,
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text(
+              'Selecionar Contacto',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+          ),
+          const Divider(height: 1),
+          ...contactos.map(
+            (c) => ListTile(
+              leading: CircleAvatar(child: Text(c.nome[0].toUpperCase())),
+              title: Text(c.nome),
+              subtitle: Text(c.email),
+              onTap: () => Navigator.pop(ctx, c),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+    if (picked != null) {
+      controller.text = picked.email;
+      onAdd();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -982,7 +1027,11 @@ class _EmailChipsField extends StatelessWidget {
                 onSubmitted: (_) => onAdd(),
               ),
             ),
-            const SizedBox(width: 6),
+            IconButton(
+              icon: const Icon(Icons.contacts_outlined),
+              onPressed: () => _mostrarPickerContactos(context),
+              tooltip: 'Selecionar contacto',
+            ),
             IconButton(
               icon: const Icon(Icons.add_circle_outline),
               onPressed: onAdd,

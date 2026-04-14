@@ -17,6 +17,10 @@ class ListaOcorrenciasScreen extends StatefulWidget {
   final String? initialTipoId;
   final String? initialQuery;
 
+  /// When set, the screen opens directly on the list view (etapa 1) and
+  /// this label is shown in the AppBar instead of 'Ocorrências'.
+  final String? titulo;
+
   const ListaOcorrenciasScreen({
     super.key,
     this.initialEstado,
@@ -24,6 +28,7 @@ class ListaOcorrenciasScreen extends StatefulWidget {
     this.initialFamiliaId,
     this.initialTipoId,
     this.initialQuery,
+    this.titulo,
   });
 
   @override
@@ -88,7 +93,9 @@ class _ListaOcorrenciasScreenState extends State<ListaOcorrenciasScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_etapa == 0 ? 'Selecionar Tipo' : 'Ocorrências'),
+        title: Text(
+          _etapa == 0 ? (widget.titulo ?? 'Selecionar Tipo') : 'Ocorrências',
+        ),
         leading: _etapa == 1
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
@@ -98,6 +105,10 @@ class _ListaOcorrenciasScreenState extends State<ListaOcorrenciasScreen> {
       ),
       body: _etapa == 0
           ? _SelecionarTipoListaView(
+              filtroEstado: _filtroEstado,
+              filtroUtilizadorId: _filtroUtilizadorId == _meuId
+                  ? context.read<AppProvider>().utilizadorAtual?.id
+                  : _filtroUtilizadorId,
               onSelecionado: (familia, tipo) {
                 setState(() {
                   _filtroFamiliaId = familia.id;
@@ -236,8 +247,14 @@ class _ListaOcorrenciasScreenState extends State<ListaOcorrenciasScreen> {
 
 class _SelecionarTipoListaView extends StatefulWidget {
   final void Function(FamiliaOcorrencia, TipoOcorrencia) onSelecionado;
+  final EstadoOcorrencia? filtroEstado;
+  final String? filtroUtilizadorId;
 
-  const _SelecionarTipoListaView({required this.onSelecionado});
+  const _SelecionarTipoListaView({
+    required this.onSelecionado,
+    this.filtroEstado,
+    this.filtroUtilizadorId,
+  });
 
   @override
   State<_SelecionarTipoListaView> createState() =>
@@ -262,6 +279,11 @@ class _SelecionarTipoListaViewState extends State<_SelecionarTipoListaView> {
   Widget build(BuildContext context) {
     final prov = context.watch<AppProvider>();
     final familias = prov.familias;
+    // Filter occurrences by the active estado/utilizador so counts match.
+    final ocorrencias = prov.ocorrenciasFiltradas(
+      estado: widget.filtroEstado,
+      utilizadorId: widget.filtroUtilizadorId,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -286,6 +308,9 @@ class _SelecionarTipoListaViewState extends State<_SelecionarTipoListaView> {
             padding: const EdgeInsets.all(12),
             children: familias.map((familia) {
               final tipos = prov.tiposDaFamilia(familia.id);
+              final familiaCount = ocorrencias
+                  .where((o) => o.familiaId == familia.id)
+                  .length;
               final cor = Color(familia.cor);
               final expanded = _selectedFamilia?.id == familia.id;
 
@@ -305,7 +330,9 @@ class _SelecionarTipoListaViewState extends State<_SelecionarTipoListaView> {
                         familia.nome,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      subtitle: Text('${tipos.length} tipo(s)'),
+                      subtitle: Text(
+                        '${tipos.length} tipo(s) · $familiaCount ocorrência(s)',
+                      ),
                       trailing: Icon(
                         expanded ? Icons.expand_less : Icons.expand_more,
                         color: Colors.grey,
@@ -316,8 +343,11 @@ class _SelecionarTipoListaViewState extends State<_SelecionarTipoListaView> {
                     ),
                     if (expanded) ...[
                       const Divider(height: 1),
-                      ...tipos.map(
-                        (tipo) => ListTile(
+                      ...tipos.map((tipo) {
+                        final tipoCount = ocorrencias
+                            .where((o) => o.tipoId == tipo.id)
+                            .length;
+                        return ListTile(
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 20,
                             vertical: 2,
@@ -328,12 +358,12 @@ class _SelecionarTipoListaViewState extends State<_SelecionarTipoListaView> {
                             size: 18,
                           ),
                           title: Text(
-                            tipo.nome,
+                            '${tipo.nome} [$tipoCount]',
                             style: const TextStyle(fontSize: 14),
                           ),
                           onTap: () => widget.onSelecionado(familia, tipo),
-                        ),
-                      ),
+                        );
+                      }),
                     ],
                   ],
                 ),

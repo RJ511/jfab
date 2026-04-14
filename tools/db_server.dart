@@ -204,6 +204,12 @@ Future<void> _handle(HttpRequest req) async {
         } else {
           _notFound(req);
         }
+      case 'contactos':
+        await _routeCrud(req, method, id,
+            list: () => _listContactos(req),
+            insert: () => _insertContato(req),
+            update: () => _updateContato(req, id!),
+            delete: () => _deleteContato(req, id!));
       case 'stats' when method == 'GET':
         await _stats(req);
       case 'auth' when method == 'POST' && id == 'login':
@@ -583,6 +589,33 @@ Future<void> _setConfiguracao(HttpRequest req) async {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Contactos
+// ─────────────────────────────────────────────────────────────────────────────
+
+Future<void> _listContactos(HttpRequest req) async {
+  final rows = await _db.query('contactos', orderBy: 'nome ASC');
+  _json(req, rows);
+}
+
+Future<void> _insertContato(HttpRequest req) async {
+  final body = await _readBody(req);
+  await _db.insert('contactos', body);
+  _json(req, {'ok': true}, status: 201);
+}
+
+Future<void> _updateContato(HttpRequest req, String id) async {
+  final body = await _readBody(req);
+  body.remove('id');
+  await _db.update('contactos', body, where: 'id = ?', whereArgs: [id]);
+  _json(req, {'ok': true});
+}
+
+Future<void> _deleteContato(HttpRequest req, String id) async {
+  await _db.delete('contactos', where: 'id = ?', whereArgs: [id]);
+  _json(req, {'ok': true});
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Stats
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -890,7 +923,7 @@ String _esc(String s) => s
 Future<Database> _openDb(String path) async {
   return openDatabase(
     path,
-    version: 2,
+    version: 3,
     onCreate: (db, _) async {
       await _createSchema(db);
       await _seed(db);
@@ -903,6 +936,16 @@ Future<Database> _openDb(String path) async {
         );
         print(
             '[DB] Migrado v$oldVersion → v$newVersion: adicionado senha_hash');
+      }
+      if (oldVersion < 3) {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS contactos (
+            id TEXT PRIMARY KEY,
+            nome TEXT NOT NULL,
+            email TEXT NOT NULL
+          )
+        ''');
+        print('[DB] Migrado v$oldVersion → v3: criada tabela contactos');
       }
     },
     onOpen: (db) => print('[DB] Aberta: $path'),
@@ -973,6 +1016,14 @@ Future<void> _createSchema(Database db) async {
     CREATE TABLE configuracoes (
       chave TEXT PRIMARY KEY,
       valor TEXT
+    )
+  ''');
+
+  await db.execute('''
+    CREATE TABLE contactos (
+      id TEXT PRIMARY KEY,
+      nome TEXT NOT NULL,
+      email TEXT NOT NULL
     )
   ''');
 }

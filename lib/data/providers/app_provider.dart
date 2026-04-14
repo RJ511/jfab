@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../database.dart';
 import '../email_service.dart';
+import '../models/contato.dart';
 import '../models/familia_ocorrencia.dart';
 import '../models/ocorrencia.dart';
 import '../models/tipo_ocorrencia.dart';
@@ -21,6 +22,7 @@ class AppProvider extends ChangeNotifier {
   List<TipoOcorrencia> _tipos = [];
   List<Ocorrencia> _ocorrencias = [];
   List<Utilizador> _utilizadores = [];
+  List<Contato> _contactos = [];
   Utilizador? _utilizadorAtual;
   bool _carregando = true;
   String? _erro;
@@ -46,6 +48,7 @@ class AppProvider extends ChangeNotifier {
   List<TipoOcorrencia> get tipos => _tipos;
   List<Ocorrencia> get ocorrencias => _ocorrencias;
   List<Utilizador> get utilizadores => _utilizadores;
+  List<Contato> get contactos => _contactos;
   Utilizador? get utilizadorAtual => _utilizadorAtual;
   bool get carregando => _carregando;
   String? get erro => _erro;
@@ -93,6 +96,9 @@ class AppProvider extends ChangeNotifier {
     _ocorrencias = await _db.getOcorrencias();
     // ignore: avoid_print
     print('[AppProvider]   → ocorrências: ${_ocorrencias.length}');
+    _contactos = await _db.getContactos();
+    // ignore: avoid_print
+    print('[AppProvider]   → contactos: ${_contactos.length}');
 
     final utilizadorId = await _db.getConfiguracao('utilizador_atual_id');
     // ignore: avoid_print
@@ -389,6 +395,27 @@ class AppProvider extends ChangeNotifier {
 
   Future<Map<String, int>> getEstatisticas({String? utilizadorId}) async {
     return _db.getEstatisticas(utilizadorId: utilizadorId);
+  }
+
+  // ── Contactos ──────────────────────────────────────────────────────────────
+
+  Future<void> addContato(Contato c) async {
+    await _db.insertContato(c);
+    _contactos = await _db.getContactos();
+    notifyListeners();
+  }
+
+  Future<void> updateContato(Contato c) async {
+    await _db.updateContato(c);
+    final idx = _contactos.indexWhere((e) => e.id == c.id);
+    if (idx != -1) _contactos[idx] = c;
+    notifyListeners();
+  }
+
+  Future<void> deleteContato(String id) async {
+    await _db.deleteContato(id);
+    _contactos.removeWhere((e) => e.id == id);
+    notifyListeners();
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────

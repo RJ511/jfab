@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'models/contato.dart';
 import 'models/familia_ocorrencia.dart';
 import 'models/ocorrencia.dart';
 import 'models/tipo_ocorrencia.dart';
@@ -230,5 +231,26 @@ class DatabaseHelper {
     final query = utilizadorId != null ? '?utilizador_id=$utilizadorId' : '';
     final data = await _get('/stats$query') as Map;
     return data.map((k, v) => MapEntry(k as String, (v as num).toInt()));
+  }
+
+  // ── Contactos ─────────────────────────────────────────────────────────────
+
+  Future<List<Contato>> getContactos() async {
+    final list = await _get('/contactos') as List;
+    return list
+        .map((m) => Contato.fromMap(Map<String, dynamic>.from(m as Map)))
+        .toList();
+  }
+
+  Future<void> insertContato(Contato c) async {
+    await _post('/contactos', c.toMap());
+  }
+
+  Future<void> updateContato(Contato c) async {
+    await _put('/contactos/${c.id}', c.toMap());
+  }
+
+  Future<void> deleteContato(String id) async {
+    await _delete('/contactos/$id');
   }
 }
