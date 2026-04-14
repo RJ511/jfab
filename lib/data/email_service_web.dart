@@ -23,6 +23,7 @@ class EmailService {
     required List<String> cc,
     required String assunto,
     required String corpo,
+    List<String> fotos = const [],
     String host = 'smtp.gmail.com',
     int porta = 587,
     bool ssl = false,
@@ -38,6 +39,7 @@ class EmailService {
         'cc': cc,
         'assunto': assunto,
         'corpo': corpo,
+        'fotos': fotos,
       }),
     );
 

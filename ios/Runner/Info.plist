@@ -26,6 +26,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Esta aplicação precisa de acesso à câmara para fotografar ocorrências.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Esta aplicação precisa de acesso à galeria para selecionar fotografias de ocorrências.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Esta aplicação poderá guardar fotografias na galeria.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

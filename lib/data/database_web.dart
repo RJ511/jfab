@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -210,6 +211,17 @@ class DatabaseHelper {
       throw Exception('HTTP ${resp.statusCode} POST /auth/login: ${resp.body}');
     }
     return jsonDecode(resp.body) as Map<String, dynamic>;
+  }
+
+  // ── Fotos ──────────────────────────────────────────────────────────────────
+
+  /// Uploads [bytes] to the server and returns the full URL to the stored photo.
+  Future<String> uploadFoto(Uint8List bytes, String ext) async {
+    final data = await _post('/fotos', {
+      'data': base64Encode(bytes),
+      'ext': ext,
+    });
+    return '$_base${(data as Map)['url']}';
   }
 
   // ── Stats ──────────────────────────────────────────────────────────────────

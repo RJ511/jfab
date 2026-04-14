@@ -52,6 +52,7 @@ class DatabaseHelper {
         texto_email TEXT NOT NULL,
         destinatarios_json TEXT NOT NULL DEFAULT '[]',
         cc_json TEXT NOT NULL DEFAULT '[]',
+        opcoes_json TEXT NOT NULL DEFAULT '[]',
         ativo INTEGER NOT NULL DEFAULT 1,
         FOREIGN KEY (familia_id) REFERENCES familias_ocorrencia(id)
       )

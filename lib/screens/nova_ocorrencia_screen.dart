@@ -41,12 +41,16 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
   List<String> _destinatarios = [];
   List<String> _cc = [];
   List<String> _fotos = [];
+  Map<String, String?> _opcoes = {};
   String? _utilizadorId;
   bool _guardando = false;
 
   @override
   void initState() {
     super.initState();
+    _assuntoCtrl.addListener(_rebuild);
+    _textoCtrl.addListener(_rebuild);
+    _locCtrl.addListener(_rebuild);
     final existente = widget.ocorrenciaExistente;
     if (existente != null) {
       final prov = context.read<AppProvider>();
@@ -79,6 +83,15 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
     super.dispose();
   }
 
+  void _rebuild() => setState(() {});
+
+  bool get _podeEnviar =>
+      _assuntoCtrl.text.trim().isNotEmpty &&
+      _textoCtrl.text.trim().isNotEmpty &&
+      _locCtrl.text.trim().isNotEmpty &&
+      _destinatarios.isNotEmpty &&
+      _opcoes.values.every((v) => v != null);
+
   void _selecionarTipo(FamiliaOcorrencia familia, TipoOcorrencia tipo) {
     setState(() {
       _familia = familia;
@@ -87,6 +100,7 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
       _textoCtrl.text = tipo.textoEmail;
       _destinatarios = List.from(tipo.destinatariosDefault);
       _cc = List.from(tipo.ccDefault);
+      _opcoes = {for (final o in tipo.opcoes) o.placeholder: null};
       _etapa = 1;
     });
   }
@@ -177,9 +191,13 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
 
   Future<void> _adicionarFoto(ImageSource fonte) async {
     final prov = context.read<AppProvider>();
-    final path = await prov.capturarFoto(fonte);
-    if (path != null) {
-      setState(() => _fotos.add(path));
+    try {
+      final path = await prov.capturarFoto(fonte);
+      if (path != null) {
+        setState(() => _fotos.add(path));
+      }
+    } catch (e) {
+      _mostrarSnack('Erro ao obter fotografia: $e');
     }
   }
 
@@ -234,6 +252,12 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
       final now = DateTime.now();
       final existente = widget.ocorrenciaExistente;
 
+      // Apply [OPTIONSn] placeholder substitutions
+      String texto = _textoCtrl.text.trim();
+      _opcoes.forEach((placeholder, value) {
+        if (value != null) texto = texto.replaceAll(placeholder, value);
+      });
+
       if (existente == null) {
         const uuid = Uuid();
         final nova = Ocorrencia(
@@ -245,7 +269,7 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
           familiaNome: _familia!.nome,
           utilizadorId: _utilizadorId ?? prov.utilizadorAtual?.id ?? '',
           assunto: _assuntoCtrl.text.trim(),
-          texto: _textoCtrl.text.trim(),
+          texto: texto,
           destinatarios: _destinatarios,
           cc: _cc,
           fotos: _fotos,
@@ -269,7 +293,7 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
           familiaNome: _familia!.nome,
           utilizadorId: _utilizadorId,
           assunto: _assuntoCtrl.text.trim(),
-          texto: _textoCtrl.text.trim(),
+          texto: texto,
           destinatarios: _destinatarios,
           cc: _cc,
           fotos: _fotos,
@@ -335,6 +359,8 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
               destinatarios: _destinatarios,
               cc: _cc,
               fotos: _fotos,
+              opcoes: _tipo?.opcoes ?? const [],
+              opcoesValores: _opcoes,
               utilizadorId: _utilizadorId,
               onObterLoc: _obterLocalizacao,
               onAbrirMapa: _abrirMapaExterno,
@@ -345,8 +371,8 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
                   setState(() => _destinatarios.remove(e)),
               onAddCc: _addCc,
               onRemoverCc: (e) => setState(() => _cc.remove(e)),
-              onUtilizadorChanged: (id) => setState(() => _utilizadorId = id),
-            ),
+              onOpcaoChanged: (ph, v) => setState(() => _opcoes[ph] = v),
+            ), // <-- comma, not semicolon
       bottomNavigationBar: _etapa == 1
           ? SafeArea(
               child: Padding(
@@ -364,7 +390,7 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
                     Expanded(
                       flex: 2,
                       child: FilledButton.icon(
-                        onPressed: _guardando
+                        onPressed: (_guardando || !_podeEnviar)
                             ? null
                             : () => _guardar(enviarEmail: true),
                         icon: _guardando
@@ -540,6 +566,8 @@ class _DetalhesView extends StatelessWidget {
   final List<String> destinatarios;
   final List<String> cc;
   final List<String> fotos;
+  final List<OpcaoTipo> opcoes;
+  final Map<String, String?> opcoesValores;
   final String? utilizadorId;
   final VoidCallback onObterLoc;
   final VoidCallback onAbrirMapa;
@@ -549,7 +577,7 @@ class _DetalhesView extends StatelessWidget {
   final void Function(String) onRemoverDestinatario;
   final VoidCallback onAddCc;
   final void Function(String) onRemoverCc;
-  final void Function(String?) onUtilizadorChanged;
+  final void Function(String placeholder, String? value) onOpcaoChanged;
 
   const _DetalhesView({
     required this.formKey,
@@ -564,6 +592,8 @@ class _DetalhesView extends StatelessWidget {
     required this.destinatarios,
     required this.cc,
     required this.fotos,
+    required this.opcoes,
+    required this.opcoesValores,
     required this.utilizadorId,
     required this.onObterLoc,
     required this.onAbrirMapa,
@@ -573,13 +603,13 @@ class _DetalhesView extends StatelessWidget {
     required this.onRemoverDestinatario,
     required this.onAddCc,
     required this.onRemoverCc,
-    required this.onUtilizadorChanged,
+    required this.onOpcaoChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     final prov = context.watch<AppProvider>();
-    final utilizadores = prov.utilizadores.where((u) => u.ativo).toList();
+    final utilizadorAtual = prov.utilizadorAtual;
 
     return Form(
       key: formKey,
@@ -641,6 +671,30 @@ class _DetalhesView extends StatelessWidget {
                 (v == null || v.trim().isEmpty) ? 'Campo obrigatório' : null,
           ),
           const SizedBox(height: 12),
+
+          // ── Opções do template ────────────────────────────────────────
+          if (opcoes.isNotEmpty)
+            ...opcoes.map(
+              (op) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _SectionLabel(label: op.label),
+                  DropdownButtonFormField<String>(
+                    value: opcoesValores[op.placeholder],
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.list_alt_outlined, size: 18),
+                    ),
+                    hint: const Text('Selecione uma opção…'),
+                    items: op.choices
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (v) => onOpcaoChanged(op.placeholder, v),
+                    validator: (v) => v == null ? 'Selecione uma opção' : null,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ),
+            ),
 
           // ── Localização ──────────────────────────────────────────────
           _SectionLabel(label: 'Localização'),
@@ -776,16 +830,11 @@ class _DetalhesView extends StatelessWidget {
 
           // ── Utilizador ───────────────────────────────────────────────
           _SectionLabel(label: 'Utilizador'),
-          DropdownButtonFormField<String>(
-            initialValue: utilizadorId,
+          InputDecorator(
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.person_outline),
             ),
-            items: utilizadores
-                .map((u) => DropdownMenuItem(value: u.id, child: Text(u.nome)))
-                .toList(),
-            onChanged: onUtilizadorChanged,
-            validator: (v) => v == null ? 'Selecione um utilizador' : null,
+            child: Text(utilizadorAtual?.nome ?? '—'),
           ),
           const SizedBox(height: 12),
 

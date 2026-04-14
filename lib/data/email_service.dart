@@ -1,5 +1,5 @@
-/// Conditional import: native uses SMTP directly; web delegates to db_server.
+/// All platforms delegate email sending to the central db_server via HTTP,
+/// mirroring the database architecture. The server holds SMTP credentials.
 library;
 
-export 'email_service_native.dart'
-    if (dart.library.html) 'email_service_web.dart';
+export 'email_service_web.dart';

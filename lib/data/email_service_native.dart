@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:mailer/mailer.dart';
 import 'package:mailer/smtp_server.dart';
 
@@ -16,6 +18,7 @@ class EmailService {
     required List<String> cc,
     required String assunto,
     required String corpo,
+    List<String> fotos = const [],
     String host = 'smtp.gmail.com',
     int porta = 587,
     bool ssl = false,
@@ -34,6 +37,13 @@ class EmailService {
       ..ccRecipients.addAll(cc)
       ..subject = assunto
       ..text = corpo;
+
+    for (final path in fotos) {
+      final file = File(path);
+      if (file.existsSync()) {
+        message.attachments.add(FileAttachment(file));
+      }
+    }
 
     await send(message, smtp);
   }

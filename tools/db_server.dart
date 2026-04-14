@@ -210,6 +210,14 @@ Future<void> _handle(HttpRequest req) async {
         await _authLogin(req);
       case 'email' when method == 'POST' && id == 'enviar':
         await _enviarEmail(req);
+      case 'fotos':
+        if (method == 'POST' && id == null) {
+          await _uploadFoto(req);
+        } else if (method == 'GET' && id != null) {
+          await _serveFoto(req, id);
+        } else {
+          _notFound(req);
+        }
       case 'reset' when method == 'POST':
         await _reset(req);
       default:
@@ -615,6 +623,9 @@ Future<void> _enviarEmail(HttpRequest req) async {
   final cc = (body['cc'] as List?)?.cast<String>() ?? [];
   final assunto = body['assunto'] as String? ?? '';
   final corpo = body['corpo'] as String? ?? '';
+  final fotosUrls = List<String>.from(
+    (body['fotos'] as List?) ?? const [],
+  );
 
   if (para.isEmpty) {
     _json(req, {'error': 'Nenhum destinatário indicado.'}, status: 400);
@@ -636,6 +647,28 @@ Future<void> _enviarEmail(HttpRequest req) async {
     ..subject = assunto
     ..text = corpo;
 
+  // Attach photos stored on the server.
+  final fotosDir = Directory(p.join(Directory.current.path, 'jfab_fotos'));
+  print('[EMAIL] ${fotosUrls.length} foto(s) a anexar: $fotosUrls');
+  for (final fotoUrl in fotosUrls) {
+    try {
+      final filename = Uri.parse(fotoUrl).pathSegments.last;
+      if (filename.isEmpty || filename.contains('..')) {
+        print('[EMAIL] URL de foto ignorada (inválida): $fotoUrl');
+        continue;
+      }
+      final file = File(p.join(fotosDir.path, filename));
+      if (await file.exists()) {
+        message.attachments.add(FileAttachment(file));
+        print('[EMAIL] Foto anexada: ${file.path}');
+      } else {
+        print('[EMAIL] Ficheiro não encontrado: ${file.path}');
+      }
+    } catch (e) {
+      print('[EMAIL] Erro ao anexar foto $fotoUrl: $e');
+    }
+  }
+
   try {
     await send(message, smtp);
     print('[EMAIL] Enviado para ${para.join(', ')} — "$assunto"');
@@ -644,6 +677,53 @@ Future<void> _enviarEmail(HttpRequest req) async {
     final detail = e.problems.map((p) => p.msg).join('; ');
     _json(req, {'error': detail}, status: 500);
   }
+}
+
+Future<void> _uploadFoto(HttpRequest req) async {
+  final body = await _readBody(req);
+  final base64Data = body['data'] as String;
+  final rawExt = (body['ext'] as String? ?? 'jpg').toLowerCase();
+  // Allow only safe image extensions.
+  final ext =
+      {'jpg', 'jpeg', 'png', 'gif', 'webp'}.contains(rawExt) ? rawExt : 'jpg';
+  final bytes = base64Decode(base64Data);
+
+  final fotosDir = Directory(p.join(Directory.current.path, 'jfab_fotos'));
+  await fotosDir.create(recursive: true);
+  const uid = Uuid();
+  final filename = '${uid.v4()}.$ext';
+  await File(p.join(fotosDir.path, filename)).writeAsBytes(bytes);
+  _json(req, {'url': '/fotos/$filename'}, status: 201);
+}
+
+Future<void> _serveFoto(HttpRequest req, String filename) async {
+  // Reject any path traversal attempt.
+  if (filename.contains('/') ||
+      filename.contains('\\') ||
+      filename.contains('..')) {
+    req.response.statusCode = 400;
+    await req.response.close();
+    return;
+  }
+  final fotosDir = Directory(p.join(Directory.current.path, 'jfab_fotos'));
+  final file = File(p.join(fotosDir.path, filename));
+  if (!await file.exists()) {
+    req.response.statusCode = 404;
+    await req.response.close();
+    return;
+  }
+  final ext = filename.split('.').last.toLowerCase();
+  final contentType = switch (ext) {
+    'jpg' || 'jpeg' => ContentType('image', 'jpeg'),
+    'png' => ContentType('image', 'png'),
+    'gif' => ContentType('image', 'gif'),
+    'webp' => ContentType('image', 'webp'),
+    _ => ContentType('application', 'octet-stream'),
+  };
+  _cors(req);
+  req.response.headers.contentType = contentType;
+  await req.response.addStream(file.openRead());
+  await req.response.close();
 }
 
 Future<void> _summary(HttpRequest req) async {
@@ -849,6 +929,7 @@ Future<void> _createSchema(Database db) async {
       texto_email TEXT NOT NULL,
       destinatarios_json TEXT NOT NULL DEFAULT '[]',
       cc_json TEXT NOT NULL DEFAULT '[]',
+      opcoes_json TEXT NOT NULL DEFAULT '[]',
       ativo INTEGER NOT NULL DEFAULT 1,
       FOREIGN KEY (familia_id) REFERENCES familias_ocorrencia(id)
     )
@@ -968,6 +1049,7 @@ Future<void> _seed(Database db) async {
           'Venho por este meio informar que se verifica uma situação de poste sem iluminação pública na freguesia de Amiais de Baixo.\n\nLocalização:\n\n[LOCALIZACAO]\n\nSolicita-se, com a maior brevidade possível, a verificação e reposição do normal funcionamento da iluminação pública no(s) local(is) referido(s).\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -979,6 +1061,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio reportar uma avaria na iluminação pública na freguesia de Amiais de Baixo.\nA referida via dispõe de iluminação pública, encontrando-se, no entanto, atualmente sem funcionamento, o que compromete as condições de segurança,  no período noturno.\n\nPara melhor identificação do local, segue o respetivo enquadramento:\n[LOCALIZACAO]\n\nSolicitamos, assim, a vossa intervenção para reposição do normal funcionamento da iluminação pública com a maior brevidade possível.\n\nFicamos a aguardar o vosso parecer, se possível com indicação de previsão para resolução.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -991,6 +1074,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio solicitar a vossa melhor atenção para a necessidade de instalação de iluminação pública numa via da freguesia de Amiais de Baixo que, até à data, nunca foi contemplada com este tipo de infraestrutura.\n\nA referida rua encontra-se atualmente sem qualquer ponto de luz, permanecendo completamente às escuras durante o período noturno, o que levanta preocupações ao nível da segurança dos habitantes, circulação rodoviária e qualidade de vida dos residentes.\n\nLocalização:\n[LOCALIZACAO]\n\nImporta referir que esta é uma situação que se arrasta há vários anos e que tem vindo a ser motivo de preocupação por parte da população local, tratando-se de uma necessidade básica que importa colmatar.\n\nNeste sentido, solicita-se a avaliação técnica do local e a inclusão desta intervenção em futura programação de investimentos, de forma a garantir condições mínimas de segurança e equidade no acesso a serviços essenciais.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1003,6 +1087,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio solicitar a vossa atenção para a necessidade de substituição da atual iluminação pública por tecnologia LED na localização apresentada da freguesia de Amiais de Baixo.\n\nA iluminação existente, para além de apresentar níveis de eficiência reduzidos, não assegura, em vários pontos, as condições adequadas de visibilidade e segurança durante o período noturno.\n\nA adoção de luminárias LED permitirá não só uma melhoria significativa da qualidade da iluminação, como também uma redução dos consumos energéticos e dos custos de manutenção, alinhando-se com as boas práticas de eficiência energética e sustentabilidade ambiental.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a avaliação técnica da situação e a consideração desta intervenção em futura programação de investimentos.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1012,9 +1097,11 @@ Future<void> _seed(Database db) async {
       'assunto_email':
           'Pedido de deslocação de poste de telecomunicações / iluminação pública',
       'texto_email':
-          'Exmos. Senhores,\n\nVenho por este meio solicitar a vossa atenção para a necessidade de deslocação de um poste de telecomunicações / iluminação pública existente na freguesia de Amiais de Baixo.\n\nO referido poste encontra-se implantado num local que interfere com a normal utilização do espaço, nomeadamente [circulação pedonal / acesso a propriedade / circulação rodoviária / entrada de viaturas / execução de obra  (ajustar conforme o caso)\n\nEsta situação condiciona a funcionalidade e segurança do local, não sendo adequada face às necessidades atuais.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a avaliação técnica da situação e a análise da viabilidade de deslocação do referido poste para um local mais adequado.\n\nCom os melhores cumprimentos,\n[NOME]',
+          'Exmos. Senhores,\n\nVenho por este meio solicitar a vossa atenção para a necessidade de deslocação de um poste de telecomunicações / iluminação pública existente na freguesia de Amiais de Baixo.\n\nO referido poste encontra-se implantado num local que interfere com a normal utilização do espaço, nomeadamente [OPTIONS1].\n\nEsta situação condiciona a funcionalidade e segurança do local, não sendo adequada face às necessidades atuais.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a avaliação técnica da situação e a análise da viabilidade de deslocação do referido poste para um local mais adequado.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json':
+          '[{"placeholder":"[OPTIONS1]","label":"Tipo de interferência","choices":["circulação pedonal","acesso a propriedade","circulação rodoviária","entrada de viaturas","execução de obra"]}]',
       'ativo': 1,
     },
     {
@@ -1026,6 +1113,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar da existência de uma rotura de água na via pública na freguesia de Amiais de Baixo.\n\nA situação em causa está a provocar derrame contínuo de água, podendo originar danos no pavimento, desperdício significativo de água e eventuais riscos para a circulação de peões e viaturas.\n\nLocalização:\n[LOCALIZACAO]\n\nFace à urgência da situação, solicita-se a deslocação de uma equipa técnica para verificação e resolução da ocorrência com a maior brevidade possível.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1038,6 +1126,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar da existência de uma tampa de acesso à rede de saneamento que se encontra ausente/danificada na freguesia de Amiais de Baixo.\n\nA situação em causa representa um elevado risco para a segurança de peões e viaturas, podendo originar acidentes, bem como problemas de salubridade devido à eventual libertação de odores.\n\nLocalização:\n[LOCALIZACAO]\n\nFace à gravidade da situação, solicita-se a intervenção urgente para reposição/substituição da tampa, garantindo as devidas condições de segurança no local.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1047,9 +1136,10 @@ Future<void> _seed(Database db) async {
       'assunto_email':
           'Abatimento de passeio – possível anomalia em infraestruturas subterrâneas',
       'texto_email':
-          'Exmos. Senhores,\n\nVenho por este meio informar da existência de um abatimento de passeio na freguesia de Amiais de Baixo.\n\nA zona em causa apresenta cedência do pavimento, existindo indícios de que o abatimento possa estar relacionado com infraestruturas subterrâneas, nomeadamente rede de saneamento ou abastecimento de água.\n\nEsta situação representa um risco para a segurança de peões, podendo agravar-se caso não seja intervencionada atempadamente.\n\nLocalização:\n[LOZALIZAÇÃO]\n\nFace ao exposto, solicita-se a verificação técnica da situação e a sua resolução com a maior brevidade possível.\n\nCom os melhores cumprimentos,\n[NOME]',
+          'Exmos. Senhores,\n\nVenho por este meio informar da existência de um abatimento de passeio na freguesia de Amiais de Baixo.\n\nA zona em causa apresenta cedência do pavimento, existindo indícios de que o abatimento possa estar relacionado com infraestruturas subterrâneas, nomeadamente rede de saneamento ou abastecimento de água.\n\nEsta situação representa um risco para a segurança de peões, podendo agravar-se caso não seja intervencionada atempadamente.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a verificação técnica da situação e a sua resolução com a maior brevidade possível.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1062,6 +1152,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar da existência de um abatimento na faixa de rodagem (estrada) na freguesia de Amiais de Baixo.\n\nA zona em causa apresenta cedência do pavimento, existindo indícios de que o problema possa estar relacionado com infraestruturas subterrâneas, nomeadamente rede de saneamento ou abastecimento de água.\n\nEsta situação representa um risco para a circulação rodoviária, podendo provocar danos em viaturas e colocar em causa a segurança de pessoas, com tendência a agravamento caso não seja intervencionada atempadamente.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a verificação técnica urgente da situação, bem como a sua rápida resolução.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1074,6 +1165,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar da existência de sinalização rodoviária danificada e/ou com fraca visibilidade na freguesia de Amiais de Baixo.\n\nA situação em causa compromete a correta perceção das regras de trânsito por parte dos utilizadores da via, podendo originar situações de perigo para a circulação rodoviária e pedonal.\n\nEm alguns casos, a sinalização encontra-se degradada, deslocada ou com visibilidade reduzida, não cumprindo adequadamente a sua função.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a verificação da situação e a respetiva reparação, substituição ou reposição da sinalização, com a maior brevidade possível.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1085,6 +1177,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar da ausência de sinalização rodoviária na freguesia de Amiais de Baixo, resultante do desaparecimento de sinal anteriormente existente no local.\n\nA falta desta sinalização compromete a segurança da circulação rodoviária e pedonal, uma vez que os condutores deixam de dispor da informação necessária para uma condução segura e adequada.\n\nLocalização:\n[LOCALIZACAO]\n\nAtendendo à importância da sinalização em causa, solicita-se a sua reposição com a maior brevidade possível.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1094,9 +1187,11 @@ Future<void> _seed(Database db) async {
       'assunto_email':
           'Pedido de instalação de sinalização rodoviária em local sem sinalização',
       'texto_email':
-          'Exmos. Senhores,\n\nVenho por este meio dar conhecimento da ausência de sinalização rodoviária num determinado local da freguesia de Amiais de Baixo, onde, face às características da via e à dinâmica de circulação, se considera necessária a sua implementação.\n\nA inexistência de sinalização adequada neste local pode gerar dúvidas na circulação, conflitos entre condutores e situações de risco, não estando devidamente asseguradas as condições de segurança rodoviária.\n[DESCRIÇÃO]\nLocalização:\n[LOCALIZACAO]\n\nAtendendo ao exposto, solicita-se a avaliação técnica da situação e a eventual instalação de sinalização adequada (vertical e/ou horizontal), de forma a garantir uma circulação mais segura e organizada.\n\nCom os melhores cumprimentos,\n[NOME]',
+          'Exmos. Senhores,\n\nVenho por este meio dar conhecimento da ausência de sinalização rodoviária num determinado local da freguesia de Amiais de Baixo, onde, face às características da via e à dinâmica de circulação, se considera necessária a sua implementação.\n\nA inexistência de sinalização adequada neste local pode gerar dúvidas na circulação, conflitos entre condutores e situações de risco, não estando devidamente asseguradas as condições de segurança rodoviária.\n\n[OPTIONS1]\n\nLocalização:\n[LOCALIZACAO]\n\nAtendendo ao exposto, solicita-se a avaliação técnica da situação e a eventual instalação de sinalização adequada (vertical e/ou horizontal), de forma a garantir uma circulação mais segura e organizada.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json':
+          '[{"placeholder":"[OPTIONS1]","label":"Tipo de sinalização necessária","choices":["Sinalização vertical (sinais de trânsito)","Sinalização horizontal (marcas no pavimento)","Sinalização vertical e horizontal"]}]',
       'ativo': 1,
     },
     {
@@ -1109,6 +1204,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar que ardeu um contentor do lixo indeferenciado encontrando-se totalmente inutilizado.\n\nAtendendo ao facto de se tratar de um ponto de deposição utilizado diariamente pela população, e considerando os riscos para a saúde pública, higiene e segurança, solicita-se a reposição urgente do contentor, de forma a evitar a acumulação de resíduos no local.\nLocalização:\n[LOCALIZACAO]\n\nDada a urgência da situação, agradecia a melhor atenção e celeridade possível na resolução deste assunto.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1121,6 +1217,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar que um contentor de resíduos indiferenciados se encontra danificado na freguesia de Amiais de Baixo.\n\nA situação em causa compromete a correta deposição de resíduos, podendo originar constrangimentos à população e afetar as condições de higiene e salubridade no local.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a verificação da situação e a reparação ou substituição do contentor, conforme se considere mais adequado, com a maior brevidade possível.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1133,6 +1230,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar da ausência de contentor de resíduos urbanos na freguesia de Amiais de Baixo, tendo o mesmo deixado de se encontrar no local onde habitualmente estava instalado.\n\nA inexistência deste equipamento está a causar constrangimentos à população, comprometendo a correta deposição de resíduos e podendo originar acumulação de lixo no espaço público.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a reposição do contentor com a maior brevidade possível, de forma a garantir o normal funcionamento do serviço.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1145,6 +1243,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio solicitar o reforço da recolha de resíduos, nomeadamente através da colocação de um contentor de lixo no local indicado no link abaixo.\n\nAtualmente, nesse ponto não existe qualquer contentor para resíduos indiferênciados.\nEsta ausência tem levado, de forma recorrente, a que os munícipes depositem o lixo no chão nos contentores mais proximos, criando problemas de insalubridade, degradação do espaço público e má imagem da localidade.\nA colocação de um contentor no referido local permitiria resolver esta situação de forma simples e eficaz, promovendo melhores condições de higiene e incentivando comportamentos adequados por parte da população.\nLocalização:\n[LOCALIZACAO]\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1156,6 +1255,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio solicitar a recolha de resíduos volumosos (monos) existentes na freguesia de Amiais de Baixo.\n\nEncontra-se depositado no local indicado um conjunto de resíduos de grandes dimensões, cuja permanência no espaço público compromete as condições de limpeza, salubridade e imagem urbana.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a recolha dos referidos resíduos com a maior brevidade possível.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1168,6 +1268,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar da existência de uma viatura aparentemente abandonadas na via pública, na freguesia de Amiais de Baixo.\n\nA viatura em causa apresentam sinais evidentes de abandono, tais como degradação, pneus vazios, acumulação de sujidade (ajustar conforme o caso), encontrando-se estacionadas há um período prolongado no mesmo local.\n\nEsta situação ocupa indevidamente o espaço público, podendo ainda representar um risco para a segurança e salubridade.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a verificação da situação e o desencadeamento dos procedimentos legais adequados, nomeadamente a eventual notificação dos proprietários e remoção das viaturas, caso se confirme o abandono.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1179,6 +1280,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar que existe uma placa de toponímia com fraca visibilidade na freguesia de Amiais de Baixo.\n\nA referida placa encontra-se em condições que dificultam a sua leitura e identificação, nomeadamente devido a desgaste, não cumprindo adequadamente a sua função de identificação do arruamento.\n\nEsta situação pode causar dificuldades na orientação, nomeadamente para residentes, visitantes e serviços de emergência.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a verificação da situação e a respetiva reposicionamento ou substituição da placa, conforme se considere necessário.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1190,6 +1292,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar da ausência de placa de toponímia num arruamento da freguesia de Amiais de Baixo.\n\nA inexistência de identificação da via dificulta a orientação no local, causando constrangimentos a residentes, visitantes e serviços, nomeadamente de emergência e distribuição.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a colocação da respetiva placa de identificação, de forma a garantir a correta sinalização do arruamento.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
     {
@@ -1201,6 +1304,7 @@ Future<void> _seed(Database db) async {
           'Exmos. Senhores,\n\nVenho por este meio informar que existe uma placa de toponímia com designação incorreta na freguesia de Amiais de Baixo.\n\nA placa em causa apresenta um nome que não corresponde à designação oficial do arruamento, o que pode originar confusão na identificação da via e constrangimentos para residentes, visitantes, serviços de emergência e distribuição.\n\nLocalização:\n[LOCALIZACAO]\n\nFace ao exposto, solicita-se a verificação da situação e a respetiva correção/substituição da placa, de acordo com a designação oficial do arruamento.\n\nCom os melhores cumprimentos,\n[NOME]',
       'destinatarios_json': '[]',
       'cc_json': '[]',
+      'opcoes_json': '[]',
       'ativo': 1,
     },
   ];

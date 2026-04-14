@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class FotoGrid extends StatelessWidget {
@@ -65,14 +66,23 @@ class _FotoThumb extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: Image.file(
-              File(path),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
-                color: Colors.grey.shade200,
-                child: const Icon(Icons.broken_image, color: Colors.grey),
-              ),
-            ),
+            child: kIsWeb
+                ? Image.network(
+                    path,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: Colors.grey.shade200,
+                      child: const Icon(Icons.broken_image, color: Colors.grey),
+                    ),
+                  )
+                : Image.file(
+                    File(path),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: Colors.grey.shade200,
+                      child: const Icon(Icons.broken_image, color: Colors.grey),
+                    ),
+                  ),
           ),
           if (onRemove != null)
             Positioned(
@@ -177,12 +187,19 @@ class _FotoViewerState extends State<_FotoViewer> {
         itemCount: widget.fotos.length,
         itemBuilder: (context, index) => InteractiveViewer(
           child: Center(
-            child: Image.file(
-              File(widget.fotos[index]),
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) =>
-                  const Icon(Icons.broken_image, color: Colors.white),
-            ),
+            child: kIsWeb || widget.fotos[index].startsWith('http')
+                ? Image.network(
+                    widget.fotos[index],
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.broken_image, color: Colors.white),
+                  )
+                : Image.file(
+                    File(widget.fotos[index]),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.broken_image, color: Colors.white),
+                  ),
           ),
         ),
       ),

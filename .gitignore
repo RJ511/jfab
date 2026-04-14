@@ -12,6 +12,7 @@
 .swiftpm/
 migrate_working_dir/
 *.db
+jfab_fotos/
 
 # IntelliJ related
 *.iml

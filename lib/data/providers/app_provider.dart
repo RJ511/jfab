@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -222,6 +223,7 @@ class AppProvider extends ChangeNotifier {
       cc: ocorrencia.cc,
       assunto: '[${ocorrencia.numero}] ${ocorrencia.assunto}',
       corpo: corpo,
+      fotos: ocorrencia.fotos,
       host: _smtpHost,
       porta: _smtpPorta,
       ssl: _smtpSsl,
@@ -349,17 +351,19 @@ class AppProvider extends ChangeNotifier {
 
   Future<String?> capturarFoto(ImageSource fonte) async {
     final picker = ImagePicker();
-    XFile? xfile;
-    try {
-      xfile = await picker.pickImage(
-        source: fonte,
-        imageQuality: 80,
-        maxWidth: 1920,
-      );
-    } catch (_) {
-      return null;
+    final xfile = await picker.pickImage(
+      source: fonte,
+      imageQuality: 80,
+      maxWidth: 1920,
+    );
+    if (xfile == null) return null; // utilizador cancelou
+    if (kIsWeb) {
+      final bytes = await xfile.readAsBytes();
+      final rawExt = xfile.name.contains('.')
+          ? xfile.name.split('.').last.toLowerCase()
+          : 'jpg';
+      return _db.uploadFoto(bytes, rawExt);
     }
-    if (xfile == null) return null;
     return _copiarFoto(xfile.path);
   }
 

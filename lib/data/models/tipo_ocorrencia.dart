@@ -1,5 +1,32 @@
 import 'dart:convert';
 
+/// Defines a selectable option group embedded in an email template.
+/// The [placeholder] (e.g. `[OPTIONS1]`) is replaced by the user's choice
+/// before the email is sent.
+class OpcaoTipo {
+  final String placeholder; // e.g. "[OPTIONS1]"
+  final String label; // shown to the user
+  final List<String> choices;
+
+  const OpcaoTipo({
+    required this.placeholder,
+    required this.label,
+    required this.choices,
+  });
+
+  Map<String, dynamic> toMap() => {
+    'placeholder': placeholder,
+    'label': label,
+    'choices': choices,
+  };
+
+  factory OpcaoTipo.fromMap(Map<String, dynamic> m) => OpcaoTipo(
+    placeholder: m['placeholder'] as String,
+    label: m['label'] as String,
+    choices: List<String>.from(m['choices'] as List),
+  );
+}
+
 class TipoOcorrencia {
   final String id;
   final String familiaId;
@@ -9,6 +36,7 @@ class TipoOcorrencia {
   final List<String> destinatariosDefault;
   final List<String> ccDefault;
   final bool ativo;
+  final List<OpcaoTipo> opcoes;
 
   const TipoOcorrencia({
     required this.id,
@@ -19,6 +47,7 @@ class TipoOcorrencia {
     required this.destinatariosDefault,
     required this.ccDefault,
     this.ativo = true,
+    this.opcoes = const [],
   });
 
   Map<String, dynamic> toMap() => {
@@ -30,6 +59,7 @@ class TipoOcorrencia {
     'destinatarios_json': jsonEncode(destinatariosDefault),
     'cc_json': jsonEncode(ccDefault),
     'ativo': ativo ? 1 : 0,
+    'opcoes_json': jsonEncode(opcoes.map((o) => o.toMap()).toList()),
   };
 
   factory TipoOcorrencia.fromMap(Map<String, dynamic> map) => TipoOcorrencia(
@@ -43,6 +73,9 @@ class TipoOcorrencia {
     ),
     ccDefault: List<String>.from(jsonDecode(map['cc_json'] as String? ?? '[]')),
     ativo: (map['ativo'] as int? ?? 1) == 1,
+    opcoes: (jsonDecode(map['opcoes_json'] as String? ?? '[]') as List)
+        .map((e) => OpcaoTipo.fromMap(Map<String, dynamic>.from(e as Map)))
+        .toList(),
   );
 
   TipoOcorrencia copyWith({
@@ -54,6 +87,7 @@ class TipoOcorrencia {
     List<String>? destinatariosDefault,
     List<String>? ccDefault,
     bool? ativo,
+    List<OpcaoTipo>? opcoes,
   }) => TipoOcorrencia(
     id: id ?? this.id,
     familiaId: familiaId ?? this.familiaId,
@@ -63,5 +97,6 @@ class TipoOcorrencia {
     destinatariosDefault: destinatariosDefault ?? this.destinatariosDefault,
     ccDefault: ccDefault ?? this.ccDefault,
     ativo: ativo ?? this.ativo,
+    opcoes: opcoes ?? this.opcoes,
   );
 }
