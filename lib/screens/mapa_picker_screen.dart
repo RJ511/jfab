@@ -127,9 +127,24 @@ class _MapaPickerScreenState extends State<MapaPickerScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate:
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
                 userAgentPackageName: 'com.example.jfab',
-                // Cache tiles aggressively for offline resilience
+                // Esri World Imagery — free satellite tiles, no API key
+                maxNativeZoom: 19,
+              ),
+              // Road network overlay — streets, highways, routes
+              TileLayer(
+                urlTemplate:
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+                userAgentPackageName: 'com.example.jfab',
+                maxNativeZoom: 19,
+              ),
+              // Labels + POI overlay — cities, villages, landmarks, POIs
+              TileLayer(
+                urlTemplate:
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+                userAgentPackageName: 'com.example.jfab',
                 maxNativeZoom: 19,
               ),
               if (pos != null)

@@ -1,10 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:uuid/uuid.dart';
 
 import '../database.dart';
 import '../email_service.dart';
@@ -210,6 +206,9 @@ class AppProvider extends ChangeNotifier {
         'Configure o email e a senha SMTP nas Configurações antes de enviar.',
       );
     }
+    if ((ocorrencia.localizacao ?? '').trim().isEmpty) {
+      throw Exception('A morada/localização é obrigatória para enviar.');
+    }
 
     final nomeUtilizador = _utilizadorAtual?.nome ?? '';
 
@@ -363,32 +362,25 @@ class AppProvider extends ChangeNotifier {
       maxWidth: 1920,
     );
     if (xfile == null) return null; // utilizador cancelou
-    if (kIsWeb) {
-      final bytes = await xfile.readAsBytes();
-      final rawExt = xfile.name.contains('.')
-          ? xfile.name.split('.').last.toLowerCase()
-          : 'jpg';
-      return _db.uploadFoto(bytes, rawExt);
-    }
-    return _copiarFoto(xfile.path);
+    final bytes = await xfile.readAsBytes();
+    final rawExt = _extensaoFoto(xfile.name, xfile.path);
+    return _db.uploadFoto(bytes, rawExt);
   }
 
-  Future<String> _copiarFoto(String srcPath) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final fotosDir = Directory('${dir.path}/jfab_fotos');
-    await fotosDir.create(recursive: true);
-    const uuid = Uuid();
-    final ext = srcPath.split('.').last.toLowerCase();
-    final dest = '${fotosDir.path}/${uuid.v4()}.$ext';
-    await File(srcPath).copy(dest);
-    return dest;
+  String _extensaoFoto(String name, String path) {
+    final candidates = [name, path];
+    for (final value in candidates) {
+      final idx = value.lastIndexOf('.');
+      if (idx > -1 && idx < value.length - 1) {
+        final ext = value.substring(idx + 1).toLowerCase();
+        if (ext.isNotEmpty && ext.length <= 5) return ext;
+      }
+    }
+    return 'jpg';
   }
 
   Future<void> removerFoto(String path) async {
-    try {
-      final f = File(path);
-      if (await f.exists()) await f.delete();
-    } catch (_) {}
+    // Fotos são agora guardadas no servidor; remoção local não é necessária.
   }
 
   // ── Stats ──────────────────────────────────────────────────────────────────

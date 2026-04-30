@@ -41,6 +41,7 @@ class _ListaOcorrenciasScreenState extends State<ListaOcorrenciasScreen> {
   String? _filtroFamiliaId;
   String? _filtroTipoId;
   String _query = '';
+  bool _filtrosExpandidos = false;
 
   /// null = todos; especial valor _meuId = apenas do utilizador atual.
   String? _filtroUtilizadorId;
@@ -145,65 +146,89 @@ class _ListaOcorrenciasScreenState extends State<ListaOcorrenciasScreen> {
                         ),
                         onChanged: (v) => setState(() => _query = v),
                       ),
-                      const SizedBox(height: 8),
                       Row(
                         children: [
-                          Expanded(
-                            child: _UtilizadorDropdown(
-                              utilizadores: prov.utilizadores,
-                              selectedId: _filtroUtilizadorId,
-                              meId: prov.utilizadorAtual?.id,
-                              meuPlaceholder: _meuId,
-                              onChanged: (v) =>
-                                  setState(() => _filtroUtilizadorId = v),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () => setState(
+                              () => _filtrosExpandidos = !_filtrosExpandidos,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _EstadoDropdown(
-                              estado: _filtroEstado,
-                              onChanged: (v) =>
-                                  setState(() => _filtroEstado = v),
+                            icon: Icon(
+                              _filtrosExpandidos
+                                  ? Icons.filter_list_off
+                                  : Icons.filter_list,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _filtrosExpandidos ? 'Ocultar filtros' : 'Filtros',
+                            ),
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _FamiliaDropdown(
-                              familias: familias,
-                              familiaId: _filtroFamiliaId,
-                              onChanged: (id) {
-                                setState(() {
-                                  _filtroFamiliaId = id;
-                                  final tiposDaFamilia = id == null
-                                      ? tipos
-                                      : tipos
-                                            .where((t) => t.familiaId == id)
-                                            .toList();
-                                  if (_filtroTipoId != null &&
-                                      !tiposDaFamilia.any(
-                                        (t) => t.id == _filtroTipoId,
-                                      )) {
-                                    _filtroTipoId = null;
-                                  }
-                                });
-                              },
+                      if (_filtrosExpandidos) ...[                        
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _UtilizadorDropdown(
+                                utilizadores: prov.utilizadores,
+                                selectedId: _filtroUtilizadorId,
+                                meId: prov.utilizadorAtual?.id,
+                                meuPlaceholder: _meuId,
+                                onChanged: (v) =>
+                                    setState(() => _filtroUtilizadorId = v),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _TipoDropdown(
-                              tipos: tiposFiltrados,
-                              tipoId: _filtroTipoId,
-                              onChanged: (id) =>
-                                  setState(() => _filtroTipoId = id),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _EstadoDropdown(
+                                estado: _filtroEstado,
+                                onChanged: (v) =>
+                                    setState(() => _filtroEstado = v),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _FamiliaDropdown(
+                                familias: familias,
+                                familiaId: _filtroFamiliaId,
+                                onChanged: (id) {
+                                  setState(() {
+                                    _filtroFamiliaId = id;
+                                    final tiposDaFamilia = id == null
+                                        ? tipos
+                                        : tipos
+                                              .where((t) => t.familiaId == id)
+                                              .toList();
+                                    if (_filtroTipoId != null &&
+                                        !tiposDaFamilia.any(
+                                          (t) => t.id == _filtroTipoId,
+                                        )) {
+                                      _filtroTipoId = null;
+                                    }
+                                  });
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _TipoDropdown(
+                                tipos: tiposFiltrados,
+                                tipoId: _filtroTipoId,
+                                onChanged: (id) =>
+                                    setState(() => _filtroTipoId = id),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

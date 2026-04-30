@@ -1365,20 +1365,12 @@ Future<void> _seed(Database db) async {
   }
 
   // Utilizadores
-  const id1 = 'teste1-0000-0000-0000-000000000001';
-  const id2 = 'teste2-0000-0000-0000-000000000002';
+  const id1 = 'presidentejfab-0000-0000-0000-000000000001';
 
   await db.insert('utilizadores', {
     'id': id1,
-    'nome': 'Teste 1',
-    'email': 'informatica@alu-m.net',
-    'ativo': 1,
-    'data_criacao': now,
-  });
-  await db.insert('utilizadores', {
-    'id': id2,
-    'nome': 'Teste 2',
-    'email': 'informatica@alu-m.net',
+    'nome': 'Presidente JFAB',
+    'email': 'presidente@jf-amiaisdebaixo.pt',
     'ativo': 1,
     'data_criacao': now,
   });
@@ -1389,5 +1381,5 @@ Future<void> _seed(Database db) async {
   });
 
   print(
-      '[DB] Seed completo: ${familias.length} famílias, ${tipos.length} tipos, 2 utilizadores, 1 ocorrência de exemplo.');
+      '[DB] Seed completo: ${familias.length} famílias, ${tipos.length} tipos, 1 utilizador, 1 ocorrência de exemplo.');
 }

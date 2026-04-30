@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -123,11 +124,22 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
         return;
       }
       _mostrarSnack('A obter localização…', duration: 60);
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      Position? pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 15),
+          ),
+        );
+      } on TimeoutException {
+        pos = await Geolocator.getLastKnownPosition();
+      }
+      if (pos == null) {
+        _mostrarSnack('Não foi possível obter a posição atual.');
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        return;
+      }
       final lat = pos.latitude.toStringAsFixed(6);
       final lon = pos.longitude.toStringAsFixed(6);
       final mapsUrl = 'https://maps.google.com/?q=$lat,$lon';
@@ -154,7 +166,7 @@ class _NovaOcorrenciaScreenState extends State<NovaOcorrenciaScreen> {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
       }
     } catch (e) {
-      _mostrarSnack('Erro ao obter localização.');
+      _mostrarSnack('Erro ao obter localização. Verifique permissões no iOS.');
     }
   }
 

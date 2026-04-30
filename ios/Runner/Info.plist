@@ -32,6 +32,10 @@
 	<string>Esta aplicação precisa de acesso à galeria para selecionar fotografias de ocorrências.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Esta aplicação poderá guardar fotografias na galeria.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Esta aplicação precisa da sua localização para preencher a morada da ocorrência.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Esta aplicação precisa da sua localização para preencher a morada da ocorrência.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

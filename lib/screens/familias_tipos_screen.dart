@@ -450,10 +450,22 @@ class _TipoFormState extends State<_TipoForm> {
     return re.hasMatch(email);
   }
 
+  void _flushPendingEmail(TextEditingController ctrl, List<String> list) {
+    final v = ctrl.text.trim();
+    if (v.isNotEmpty && _validarEmail(v) && !list.contains(v)) {
+      list.add(v);
+      ctrl.clear();
+    }
+  }
+
   Future<void> _guardar() async {
     if (_nomeCtrl.text.trim().isEmpty || _assuntoCtrl.text.trim().isEmpty) {
       return;
     }
+    // Flush any email typed in the chips fields but not yet added via the + button.
+    _flushPendingEmail(_desCtrl, _destinatarios);
+    _flushPendingEmail(_ccCtrl, _cc);
+
     final prov = context.read<AppProvider>();
     if (widget.existing == null) {
       final novo = TipoOcorrencia(

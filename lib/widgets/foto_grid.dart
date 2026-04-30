@@ -59,6 +59,7 @@ class _FotoThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isRemote = path.startsWith('http://') || path.startsWith('https://');
     return GestureDetector(
       onTap: onTap,
       child: Stack(
@@ -66,7 +67,7 @@ class _FotoThumb extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: kIsWeb
+            child: (kIsWeb || isRemote)
                 ? Image.network(
                     path,
                     fit: BoxFit.cover,
