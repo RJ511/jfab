@@ -129,7 +129,7 @@ class _MapaPickerScreenState extends State<MapaPickerScreen> {
               TileLayer(
                 urlTemplate:
                     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                userAgentPackageName: 'com.example.jfab',
+                userAgentPackageName: 'com.vieira.jfab',
                 // Esri World Imagery — free satellite tiles, no API key
                 maxNativeZoom: 19,
               ),
@@ -137,14 +137,14 @@ class _MapaPickerScreenState extends State<MapaPickerScreen> {
               TileLayer(
                 urlTemplate:
                     'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
-                userAgentPackageName: 'com.example.jfab',
+                userAgentPackageName: 'com.vieira.jfab',
                 maxNativeZoom: 19,
               ),
               // Labels + POI overlay — cities, villages, landmarks, POIs
               TileLayer(
                 urlTemplate:
                     'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-                userAgentPackageName: 'com.example.jfab',
+                userAgentPackageName: 'com.vieira.jfab',
                 maxNativeZoom: 19,
               ),
               if (pos != null)

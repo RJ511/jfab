@@ -1,4 +1,4 @@
-package com.example.jfab
+package com.vieira.jfab
 
 import io.flutter.embedding.android.FlutterActivity
 
